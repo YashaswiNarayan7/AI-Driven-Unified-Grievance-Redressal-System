@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}Escalated Complaints{% endblock %}
+
+{% block content %}
+<h3 class="mb-3">Escalated Complaints</h3>
+
+<!-- Quick Stats -->
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="card card-shadow text-center">
+      <div class="card-body">
+        <h6>Total Escalated</h6>
+        <p class="display-6 text-danger mb-0">{{ total_escalated }}</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card card-shadow text-center">
+      <div class="card-body">
+        <h6>By Department</h6>
+        <p class="display-6 mb-0">{{ departments_count }}</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card card-shadow text-center">
+      <div class="card-body">
+        <h6>Avg Days Overdue</h6>
+        <p class="display-6 mb-0">{{ avg_days_overdue }}</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card card-shadow text-center">
+      <div class="card-body">
+        <h6>New 2-Day Deadline</h6>
+        <p class="display-6 mb-0 text-info">Active</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card card-shadow">
+  <div class="card-body">
+    {% if complaints %}
+      <div class="table-responsive">
+        <table class="table table-sm align-middle">
+          <thead>
+            <tr>
+              <th>Ticket</th>
+              <th>Title</th>
+              <th>Department</th>
+              <th>Priority</th>
+              <th>District</th>
+              <th>Original Deadline</th>
+              <th>New Deadline</th>
+              <th>Days Overdue</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+          {% for item in complaints %}
+            {% set c = item.complaint %}
+            {% set days_overdue = item.days_overdue %}
+            <tr>
+              <td>{{ format_ticket_id(c.id) }}</td>
+              <td>{{ c.title }}</td>
+              <td>{{ c.department.name if c.department else '-' }}</td>
+              <td>
+                <span class="badge
+                  {% if c.priority=='Urgent' %}bg-danger
+                  {% elif c.priority=='Medium' %}bg-warning text-dark
+                  {% else %}bg-secondary{% endif %}">
+                  {{ c.priority }}
+                </span>
+              </td>
+              <td>{{ c.district or '-' }}</td>
+              <!-- Original Deadline -->
+              <td>
+                {% if c.created_at %}
+                  {{ (c.created_at + timedelta(days=7)).strftime('%d-%m-%Y') }}
+                {% else %}
+                  -
+                {% endif %}
+              </td>
+              <!-- New Deadline (2 days from escalation) -->
+              <td class="fw-bold text-danger">
+                {% if c.deadline %}
+                  {{ c.deadline.strftime('%d-%m-%Y %H:%M') }}
+                {% else %}
+                  -
+                {% endif %}
+              </td>
+              <td>
+                {% if days_overdue > 0 %}
+                  <span class="badge bg-danger">{{ days_overdue }} days</span>
+                {% else %}
+                  <span class="badge bg-secondary">-</span>
+                {% endif %}
+              </td>
+              <td>
+                <span class="badge bg-danger">{{ c.status }}</span>
+              </td>
+              <td>
+                <!-- Button to alert department -->
+                <button class="btn btn-sm btn-warning" onclick="alertDepartment('{{ c.id }}')">
+                  <i class="fas fa-bell"></i> Alert Dept
+                </button>
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="small text-muted mb-0">
+        Escalated complaints have been reassigned to their respective departments with a new 2-day deadline.
+        Use "Alert Dept" to send immediate notification.
+      </p>
+    {% else %}
+      <p class="mb-0">No escalated complaints at the moment.</p>
+    {% endif %}
+  </div>
+</div>
+
+<script>
+function alertDepartment(complaintId) {
+  if (confirm('Send immediate alert to department officials?')) {
+    fetch(`/admin/alert-department/${complaintId}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      }
+    })
+    .then(response => response.json())
+    .then(data => {
+      if (data.success) {
+        alert('Department has been alerted!');
+      } else {
+        alert('Failed to send alert: ' + data.message);
+      }
+    })
+    .catch(error => {
+      alert('Error sending alert');
+      console.error('Error:', error);
+    });
+  }
+}
+</script>
+{% endblock %}
